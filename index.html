@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VRPorn → PLAY'A</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: #0b0d12; color: #f4f5f7;
+    font-family: "Segoe UI", "Arial Hebrew", Arial, sans-serif;
+    display: flex; justify-content: center; padding: 28px 18px;
+  }
+  main { width: 100%; max-width: 640px; }
+  h1 { font-size: 30px; margin: 0 0 8px; }
+  .sub { color: #aeb6c4; font-size: 17px; line-height: 1.5; margin: 0 0 22px; }
+  .card { background: #141924; border: 1px solid #232c3d; border-radius: 18px; padding: 18px; margin-bottom: 16px; }
+  label { display: block; font-size: 15px; color: #aeb6c4; margin-bottom: 8px; }
+  input[type=url], input[type=text] {
+    width: 100%; font-size: 19px; padding: 14px 16px; border-radius: 12px;
+    border: 1px solid #2c3850; background: #0b0f17; color: #fff; direction: ltr; text-align: left;
+  }
+  input:focus { outline: 2px solid #e11463; border-color: #e11463; }
+  button, a.btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; border: 0; border-radius: 14px; cursor: pointer;
+    font-family: inherit; font-size: 22px; font-weight: 700; line-height: 1.2;
+    padding: 18px 20px; text-decoration: none; color: #fff; margin-top: 12px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .primary { background: #e11463; }
+  .primary:active { transform: translateY(1px); }
+  .secondary { background: #273247; font-size: 18px; font-weight: 600; padding: 14px 18px; }
+  .hidden { display: none !important; }
+  #status { font-size: 17px; line-height: 1.5; margin-top: 14px; color: #c9d1df; min-height: 26px; }
+  #status.err { color: #ff9b9b; }
+  .video { display: flex; gap: 14px; align-items: center; margin-top: 16px; }
+  .video img { width: 120px; height: 80px; object-fit: cover; border-radius: 10px; background: #222; flex: none; }
+  .video .t { font-size: 19px; font-weight: 700; line-height: 1.35; }
+  .video .m { font-size: 14px; color: #aeb6c4; margin-top: 4px; }
+  .cands button { font-size: 17px; font-weight: 600; text-align: right; justify-content: flex-start; background: #273247; padding: 13px 16px; }
+  .steps { font-size: 16px; line-height: 1.7; color: #c9d1df; margin: 0; padding-right: 20px; }
+  .steps b { color: #fff; }
+  .hint { font-size: 14px; color: #8e98aa; margin-top: 10px; line-height: 1.5; }
+  .tag { display: inline-block; background: #e1146333; color: #ff7aa9; border-radius: 8px; padding: 2px 8px; font-size: 13px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <span class="tag">Quest 3 · PLAY'A</span>
+  <h1>לפתוח סרטון של VRPorn בנגן PLAY'A</h1>
+  <p class="sub">בדפדפן של המשקפת בוחרים סרטון ב־VRPorn כרגיל (חיפוש, תגיות, מועדפים, הורדות) — והדף הזה מעביר אותו לניגון ב־PLAY'A באיכות המלאה של החשבון שלך.</p>
+
+  <div class="card">
+    <label for="link">הקישור של דף הסרטון (או מספר הסרטון)</label>
+    <input id="link" type="url" inputmode="url" autocomplete="off" placeholder="https://vrporn.com/...">
+    <button id="open" class="primary" type="button">▶ פתח ב־PLAY'A</button>
+    <button id="paste" class="secondary" type="button">הדבק קישור מהלוח</button>
+    <div id="status" role="status"></div>
+    <div id="result" class="hidden">
+      <div class="video">
+        <img id="poster" alt="" referrerpolicy="no-referrer">
+        <div>
+          <div class="t" id="vtitle"></div>
+          <div class="m" id="vid"></div>
+        </div>
+      </div>
+      <a id="deeplink" class="btn primary hidden" href="#">▶ נגן עכשיו ב־PLAY'A</a>
+      <div id="cands" class="cands"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <ol class="steps">
+      <li>בדפדפן של המשקפת, בדף הסרטון ב־VRPorn, הקש על תפריט הדפדפן ← <b>העתק קישור</b> (או העתק את הכתובת).</li>
+      <li>פתח את הדף הזה (הוסף אותו למועדפים או למסך הבית) והקש <b>פתח ב־PLAY'A</b>.</li>
+      <li>PLAY'A נפתח ומתחיל לנגן את הסרטון.</li>
+    </ol>
+    <p class="hint">אפשר גם להדביק מספר סרטון (למשל 51421) או קישור playa:// מוכן.</p>
+  </div>
+</main>
+
+<script>
+(function () {
+  var API = 'https://vrporn.com/api/playa/v2/videos';
+  var SITE = 'https://vrporn.com';
+  var $ = function (id) { return document.getElementById(id); };
+  var input = $('link'), statusEl = $('status'), resultEl = $('result');
+  var posterEl = $('poster'), titleEl = $('vtitle'), vidEl = $('vid'), deepEl = $('deeplink'), candsEl = $('cands');
+  var current = null;
+
+  function say(msg, isErr) {
+    statusEl.textContent = msg || '';
+    statusEl.className = isErr ? 'err' : '';
+  }
+  function norm(s) {
+    return s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function deepLink(id) {
+    return 'playa://vid=' + encodeURIComponent(id) + '&srv=' + SITE;
+  }
+  function launch(id) {
+    var url = deepLink(id);
+    deepEl.href = url;
+    say('פותח את PLAY\u2019A…');
+    try { window.location.href = url; } catch (e) {}
+  }
+
+  // Extract a video id or slug from arbitrary pasted text.
+  function parseInput(text) {
+    text = (text || '').trim();
+    if (!text) return null;
+    var m = text.match(/playa:\/\/[^\s]*?vid=(\d+)/i);
+    if (m) return { id: m[1] };
+    if (/^\d{3,7}$/.test(text)) return { id: text };
+    // find vrporn.com URL inside text
+    var urlMatch = text.match(/https?:\/\/(?:www\.)?vrporn\.com\/([^\s"'<>]+)/i);
+    var path = urlMatch ? urlMatch[1] : null;
+    if (!path && /^(?:www\.)?vrporn\.com\//i.test(text)) {
+      path = text.replace(/^(?:www\.)?vrporn\.com\//i, '');
+    }
+    if (!path) return null;
+    path = path.split('#')[0].split('?')[0].replace(/^\/+|\/+$/g, '');
+    var parts = path.split('/').filter(Boolean);
+    if (!parts.length) return null;
+    var reserved = { category: 1, categories: 1, pornstars: 1, pornstar: 1, studios: 1, studio: 1, playlists: 1,
+      blog: 1, all: 1, new: 1, search: 1, games: 1, cams: 1, camgirls: 1, tag: 1, tags: 1, creators: 1, account: 1 };
+    if (reserved[parts[0].toLowerCase()]) return { notVideo: true };
+    // A video page is https://vrporn.com/<slug>/ (single segment)
+    var slug = parts[0].toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]+$/.test(slug)) return null;
+    return { slug: slug };
+  }
+
+  var cache = {};
+  function apiSearch(query) {
+    if (cache[query]) return Promise.resolve(cache[query]);
+    var url = API + '?title=' + encodeURIComponent(query) +
+      '&page-index=0&page-size=50&order=release_date&direction=desc';
+    return fetch(url, { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var items = (j && j.data && j.data.content) || [];
+        cache[query] = items;
+        return items;
+      })
+      .catch(function () { return []; });
+  }
+
+  function resolveSlug(slug) {
+    var words = slug.split('-').filter(Boolean);
+    var queries = [words.join(' ')];
+    var n = words.length;
+    [4, 3, 2].forEach(function (k) {
+      if (n > k) {
+        for (var i = 0; i <= n - k; i++) queries.push(words.slice(i, i + k).join(' '));
+      }
+    });
+    var seenQ = {}, cands = {}, slugNorm = norm(slug);
+    var chain = Promise.resolve();
+    var strong = false;
+    queries.forEach(function (q) {
+      chain = chain.then(function () {
+        if (strong) return;
+        if (seenQ[q]) return;
+        seenQ[q] = 1;
+        return apiSearch(q).then(function (items) {
+          items.forEach(function (it) { cands[it.id] = it; });
+          var list = Object.keys(cands).map(function (k) { return cands[k]; });
+          strong = list.some(function (it) {
+            return (it.preview_image || '').indexOf('/videos/' + slug + '/') !== -1 || norm(it.title) === slugNorm;
+          });
+        });
+      });
+    });
+    return chain.then(function () {
+      var sw = {};
+      words.forEach(function (w) { sw[w] = 1; });
+      var ranked = Object.keys(cands).map(function (k) {
+        var it = cands[k], t = norm(it.title), tw = t.split(' '), inter = 0, uni = {};
+        tw.forEach(function (w) { if (!uni[w]) { uni[w] = 1; } });
+        Object.keys(sw).forEach(function (w) { uni[w] = 1; });
+        tw.forEach(function (w) { if (sw[w]) inter++; });
+        var s = 0;
+        if ((it.preview_image || '').indexOf('/videos/' + slug + '/') !== -1) s += 100;
+        if (t === slugNorm) s += 60;
+        if (tw.length) s += 60 * inter / Math.max(1, Object.keys(uni).length);
+        return { it: it, score: s };
+      }).sort(function (a, b) { return b.score - a.score; });
+      return ranked;
+    });
+  }
+
+  function showResult(item, isStrong) {
+    current = item;
+    resultEl.classList.remove('hidden');
+    candsEl.innerHTML = '';
+    posterEl.src = item.preview_image || '';
+    posterEl.style.display = item.preview_image ? '' : 'none';
+    titleEl.textContent = item.title || ('סרטון ' + item.id);
+    vidEl.textContent = 'מספר סרטון ' + item.id + (item.subtitle ? ' · ' + item.subtitle : '');
+    deepEl.href = deepLink(item.id);
+    deepEl.classList.remove('hidden');
+    if (isStrong) launch(item.id);
+    else say('מצאתי כמה אפשרויות — בחר את הסרטון הנכון:');
+    if (!isStrong) {
+      deepEl.classList.add('hidden');
+      candsEl.appendChild(makePick(item));
+    }
+  }
+
+  function makePick(item) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = '▶ ' + item.title + ' (' + item.id + ')';
+    b.onclick = function () { showResult(item, true); };
+    return b;
+  }
+
+  function handleText(text, silent) {
+    var parsed = parseInput(text);
+    if (!parsed) { if (!silent) say('לא זיהיתי קישור של סרטון VRPorn. העתק את כתובת דף הסרטון ונסה שוב.', true); return; }
+    if (parsed.notVideo) { if (!silent) say('זה לא דף של סרטון בודד — פתח קודם את דף הסרטון ב־VRPorn והעתק משם את הקישור.', true); return; }
+    if (parsed.id) {
+      resultEl.classList.remove('hidden');
+      candsEl.innerHTML = '';
+      posterEl.style.display = 'none';
+      titleEl.textContent = 'סרטון ' + parsed.id;
+      vidEl.textContent = 'מספר סרטון ' + parsed.id;
+      deepEl.href = deepLink(parsed.id);
+      deepEl.classList.remove('hidden');
+      launch(parsed.id);
+      return;
+    }
+    say('מחפש את הסרטון…');
+    resolveSlug(parsed.slug).then(function (ranked) {
+      if (!ranked.length) {
+        say('לא מצאתי את הסרטון לפי הקישור. ודא שזה דף הסרטון המלא (vrporn.com/שם-הסרטון), או הקלד את מספר הסרטון.', true);
+        resultEl.classList.add('hidden');
+        return;
+      }
+      var top = ranked[0];
+      var strong = top.score >= 110 || (top.score >= 60 && ranked.length === 1) || (ranked.length === 1 && top.score >= 40);
+      if (strong) {
+        showResult(top.it, true);
+      } else {
+        // show top candidate plus alternatives
+        var keep = ranked.slice(0, 6);
+        resultEl.classList.remove('hidden');
+        posterEl.src = keep[0].it.preview_image || '';
+        posterEl.style.display = keep[0].it.preview_image ? '' : 'none';
+        titleEl.textContent = keep[0].it.title || '';
+        vidEl.textContent = 'מספר סרטון ' + keep[0].it.id;
+        deepEl.href = deepLink(keep[0].it.id);
+        deepEl.classList.remove('hidden');
+        deepEl.textContent = '▶ נגן: ' + keep[0].it.title;
+        candsEl.innerHTML = '';
+        say('בדוק שזה הסרטון הנכון, או בחר אחר:');
+        keep.forEach(function (r) {
+          if (r !== keep[0]) candsEl.appendChild(makePick(r.it));
+        });
+      }
+    });
+  }
+
+  $('open').addEventListener('click', function () {
+    var text = input.value.trim();
+    if (!text) {
+      readClipboard().then(function (t) {
+        if (t) { input.value = t; handleText(t); }
+        else say('שדה הקישור ריק. העתק קודם את קישור הסרטון מדפדפן VRPorn.', true);
+      });
+      return;
+    }
+    handleText(text);
+  });
+
+  $('paste').addEventListener('click', function () {
+    readClipboard().then(function (t) {
+      if (t) { input.value = t; say('הקישור הודבק. הקש "פתח ב־PLAY\u2019A".'); input.focus(); }
+      else say('לא הצלחתי לקרוא מהלוח. לחץ ארוך על השדה ובחר "הדבק".', true);
+    });
+  });
+
+  function readClipboard() {
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      return navigator.clipboard.readText().catch(function () { return ''; });
+    }
+    return Promise.resolve('');
+  }
+
+  // Try to pre-fill from clipboard on load (works only if the browser allows it).
+  readClipboard().then(function (t) {
+    if (t && parseInput(t) && !input.value) {
+      input.value = t;
+      say('מצאתי קישור בלוח — הקש "פתח ב־PLAY\u2019A".');
+    }
+  });
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') $('open').click(); });
+})();
+</script>
+</body>
+</html>
